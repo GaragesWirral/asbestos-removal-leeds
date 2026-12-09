@@ -93,3 +93,22 @@ test('mobile toggle is a real button with aria attributes', () => {
     assert.ok(/aria-expanded="false"/.test(body), `${p} missing aria-expanded`);
   }
 });
+
+test('consolidated suburb pages are removed, redirected and unlinked', () => {
+  const subs = 'armley beeston bramley chapel-allerton farsley garforth harehills headingley horsforth hunslet kirkstall moortown morley otley pudsey rothwell roundhay seacroft wetherby wortley'.split(' ');
+  const svcs = ['asbestos-garage-removal', 'asbestos-surveys-testing', 'commercial-asbestos-removal', 'residential-asbestos-removal', 'emergency-asbestos-removal', 'asbestos-encapsulation'];
+  const removed = { 'asbestos-removal-contractors-leeds.html': '/', 'asbestos-removal-near-me-leeds.html': '/' };
+  for (const s of svcs) for (const b of subs) removed[`${s}-${b}.html`] = `/${s}-leeds.html`;
+  const r = JSON.parse(read('vercel.json')).redirects;
+  const sm = read('sitemap.xml');
+  const pages = readdirSync(ROOT).filter((f) => f.endsWith('.html'));
+  for (const [file, dest] of Object.entries(removed)) {
+    assert.ok(!existsSync(join(ROOT, file)), `${file} should be deleted`);
+    assert.ok(r.some((x) => x.source === '/' + file && x.destination === dest && x.statusCode === 301), `missing redirect for ${file}`);
+    assert.ok(!sm.includes('/' + file), `sitemap still lists ${file}`);
+  }
+  for (const p of pages) {
+    const body = read(p);
+    for (const file of Object.keys(removed)) assert.ok(!body.includes(`href="https://asbestosremoval-leeds.co.uk/${file}"`) && !body.includes(`href="${file}"`), `${p} links to removed ${file}`);
+  }
+});
